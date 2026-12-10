@@ -1,0 +1,14 @@
+## .NET / Visual Studio / VS Code
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+*.dll
+*.exe
+*.pdb
+TestResults/
+coverage*.json
+coverage*.xml
+appsettings.Local.json
