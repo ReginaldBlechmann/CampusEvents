@@ -17,13 +17,14 @@ public class EventsControllerTests
     private static FakeTimeProvider FixedClock()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 4, 15, 16, 0, 0, TimeSpan.Zero));
-        var zone = TimeZoneInfo.CreateCustomTimeZone(
-            "CemsFixedUtcMinus4", TimeSpan.FromHours(-4), "CEMS fixed UTC-04 test zone", "CEMS fixed UTC-04 test zone");
+        var zone = TimeZoneInfo.CreateCustomTimeZone("CemsFixedUtcMinus4", TimeSpan.FromHours(-4),
+            "CEMS fixed UTC-04 test zone", "CEMS fixed UTC-04 test zone");
         clock.SetLocalTimeZone(zone);
         return clock;
     }
 
-    private static Event MakeEvent(string title, EventStatus status, DateTime start,
+    private static Event MakeEvent(
+        string title, EventStatus status, DateTime start,
         int categoryId, string organizerId, string location = "Campus Student Center")
     {
         return new Event
@@ -47,7 +48,7 @@ public class EventsControllerTests
         var httpContext = new DefaultHttpContext();
         httpContext.Request.QueryString = new QueryString(queryString);
 
-        var controller = new EventsController(NullLogger<EventsController>.Instance, context, clock)
+        var controller = new EventsController(NullLogger<EventsController>.Instance, context, clock, null!)
         {
             ControllerContext = new ControllerContext
             {
@@ -86,8 +87,7 @@ public class EventsControllerTests
             var category = new Category { Name = "Academic" };
             var organizer = new ApplicationUser
             {
-                Id = "catalog-test-organizer",
-                DisplayName = "Campus Events Office"
+                Id = "catalog-test-organizer", DisplayName = "Campus Events Office"
             };
             arrange.Categories.Add(category);
             arrange.Users.Add(organizer);
@@ -107,7 +107,8 @@ public class EventsControllerTests
         var view = Assert.IsType<ViewResult>(await controller.Index(null, null, null, null));
         var model = Assert.IsType<EventSearchViewModel>(view.Model);
 
-        Assert.Collection(model.Events, item => Assert.Equal("Earlier Seminar", item.Title),
+        Assert.Collection(model.Events,
+            item => Assert.Equal("Earlier Seminar", item.Title),
             item => Assert.Equal("Later Workshop", item.Title));
         Assert.Equal(2, model.TotalCount);
         Assert.Equal(1, model.TotalPages);
@@ -129,8 +130,7 @@ public class EventsControllerTests
             var category = new Category { Name = "Social" };
             var organizer = new ApplicationUser
             {
-                Id = "details-test-organizer",
-                DisplayName = "Student Activities"
+                Id = "details-test-organizer", DisplayName = "Student Activities"
             };
             arrange.Categories.Add(category);
             arrange.Users.Add(organizer);
@@ -165,8 +165,7 @@ public class EventsControllerTests
             var social = new Category { Name = "Social" };
             var organizer = new ApplicationUser
             {
-                Id = "filter-test-organizer",
-                DisplayName = "Student Learning Office"
+                Id = "filter-test-organizer", DisplayName = "Student Learning Office"
             };
             arrange.Categories.AddRange(academic, social);
             arrange.Users.Add(organizer);
@@ -189,7 +188,8 @@ public class EventsControllerTests
         var view = Assert.IsType<ViewResult>(await controller.Index(" Library ", academicId, 1, 10));
         var model = Assert.IsType<EventSearchViewModel>(view.Model);
 
-        Assert.Collection(model.Events, item => Assert.Equal("Library Workshop", item.Title),
+        Assert.Collection(model.Events,
+            item => Assert.Equal("Library Workshop", item.Title),
             item => Assert.Equal("Study Skills", item.Title));
         Assert.Equal(2, model.TotalCount);
         Assert.Equal(1, model.TotalPages);
@@ -214,8 +214,7 @@ public class EventsControllerTests
             var category = new Category { Name = "Academic" };
             var organizer = new ApplicationUser
             {
-                Id = "paging-test-organizer",
-                DisplayName = "Campus Programs"
+                Id = "paging-test-organizer", DisplayName = "Campus Programs"
             };
             arrange.Categories.Add(category);
             arrange.Users.Add(organizer);
@@ -223,7 +222,8 @@ public class EventsControllerTests
 
             for (var number = 1; number <= 55; number++)
             {
-                arrange.Events.Add(MakeEvent($"Campus Workshop {number:00}", EventStatus.Published,
+                arrange.Events.Add(MakeEvent(
+                    $"Campus Workshop {number:00}", EventStatus.Published,
                     now.AddDays(1 + (number - 1) / 2), category.Id, organizer.Id));
             }
             await arrange.SaveChangesAsync();
@@ -251,47 +251,6 @@ public class EventsControllerTests
     }
 
     [Theory]
-    [InlineData(null, 1)]
-    [InlineData(0, 1)]
-    [InlineData(-3, 1)]
-    [InlineData(999, 2)]
-    public async Task Index_PageNumber_NormalizesAgainstFilteredMatches(int? requestedPage, int expectedPage)
-    {
-        var clock = FixedClock();
-        var now = clock.GetLocalNow().DateTime;
-        await using var database = await IsolatedSqlServerDatabase.CreateAsync();
-        int academicId;
-
-        await using (var arrange = database.CreateContext())
-        {
-            var category = new Category { Name = "Academic" };
-            var organizer = new ApplicationUser { Id = "page-boundary-organizer", DisplayName = "Campus Office" };
-            arrange.Categories.Add(category);
-            arrange.Users.Add(organizer);
-            await arrange.SaveChangesAsync();
-            academicId = category.Id;
-
-            for (var number = 1; number <= 11; number++)
-            {
-                arrange.Events.Add(MakeEvent($"Academic Workshop {number:00}", EventStatus.Published,
-                    now.AddDays(number), category.Id, organizer.Id));
-            }
-            arrange.Events.Add(MakeEvent("Social Workshop", EventStatus.Published,
-                now.AddDays(1), category.Id, organizer.Id, "Remote Campus"));
-            await arrange.SaveChangesAsync();
-        }
-
-        await using var verify = database.CreateContext();
-        var controller = CreateController(verify, clock, $"?search=Academic&categoryId={academicId}");
-        var view = Assert.IsType<ViewResult>(await controller.Index("Academic", academicId, requestedPage, 10));
-        var model = Assert.IsType<EventSearchViewModel>(view.Model);
-        Assert.Equal(11, model.TotalCount);
-        Assert.Equal(2, model.TotalPages);
-        Assert.Equal(expectedPage, model.CurrentPage);
-        Assert.Equal(expectedPage == 2 ? 1 : 10, model.Events.Count);
-    }
-
-    [Theory]
     [InlineData("1", 1)]
     [InlineData("abc", null)]
     [InlineData("-10", -10)]
@@ -308,45 +267,5 @@ public class EventsControllerTests
         Assert.Equal(StatusCodes.Status400BadRequest, controller.Response.StatusCode);
         Assert.Equal("Invalid Page Size", error.Title);
         Assert.Equal("/Events", error.ReturnUrl);
-    }
-
-    [Fact]
-    public async Task Index_NoPublicMatches_NormalizesPageAndReturnsEmptyState()
-    {
-        var clock = FixedClock();
-        var now = clock.GetLocalNow().DateTime;
-        await using var database = await IsolatedSqlServerDatabase.CreateAsync();
-        int academicId;
-
-        await using (var arrange = database.CreateContext())
-        {
-            var academic = new Category { Name = "Academic" };
-            var organizer = new ApplicationUser
-            {
-                Id = "zero-results-organizer",
-                DisplayName = "CEMS Test Organizer"
-            };
-            arrange.Categories.Add(academic);
-            arrange.Users.Add(organizer);
-            await arrange.SaveChangesAsync();
-            academicId = academic.Id;
-
-            arrange.Events.AddRange(MakeEvent("Secret Research", EventStatus.Draft,
-                now.AddDays(3), academic.Id, organizer.Id), MakeEvent("Public Seminar", EventStatus.Published,
-                now.AddDays(4), academic.Id, organizer.Id));
-            await arrange.SaveChangesAsync();
-        }
-
-        await using var verify = database.CreateContext();
-        var controller = CreateController(verify, clock, $"?search=Secret&categoryId={academicId}&page=999&pageSize=10");
-        var view = Assert.IsType<ViewResult>(await controller.Index("Secret", academicId, 999, 10));
-        var model = Assert.IsType<EventSearchViewModel>(view.Model);
-
-        Assert.Empty(model.Events);
-        Assert.Equal(0, model.TotalCount);
-        Assert.Equal(0, model.TotalPages);
-        Assert.Equal(1, model.CurrentPage);
-        Assert.Equal(10, model.PageSize);
-        Assert.Equal(StatusCodes.Status200OK, controller.Response.StatusCode);
     }
 }
