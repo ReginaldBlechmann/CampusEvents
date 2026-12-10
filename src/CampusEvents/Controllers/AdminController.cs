@@ -1,9 +1,11 @@
 using CampusEvents.Data;
 using CampusEvents.Models;
 using CampusEvents.Security;
+using CampusEvents.Services;
 using CampusEvents.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,15 +20,18 @@ public class AdminController : Controller
     private readonly ApplicationDbContext _context;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AdminController> _logger;
+    private readonly UserManager<ApplicationUser> _userManager;
 
     public AdminController(
         ApplicationDbContext context,
         TimeProvider timeProvider,
-        ILogger<AdminController> logger)
+        ILogger<AdminController> logger,
+        UserManager<ApplicationUser> userManager)
     {
         _context = context;
         _timeProvider = timeProvider;
         _logger = logger;
+        _userManager = userManager;
     }
 
     private IActionResult InvalidPageSize()
@@ -183,32 +188,38 @@ public class AdminController : Controller
         int? pageSize,
         CancellationToken cancellationToken = default)
     {
-        var eventItem = await _context.Events.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+        var returnRoute = new { status, search, page, pageSize };
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        var eventItem = await EventWriteLock.LoadAsync(_context, id);
         if (eventItem is null)
         {
+            await transaction.RollbackAsync(cancellationToken);
             Response.StatusCode = StatusCodes.Status404NotFound;
             return View("EventNotFound");
         }
-
         if (eventItem.Status != EventStatus.Published)
         {
+            await transaction.RollbackAsync(cancellationToken);
             TempData["ErrorMessage"] = "Only a Published Event can be cancelled.";
-            return RedirectToAction(nameof(Events), new { status, search, page, pageSize });
+            return RedirectToAction(nameof(Events), returnRoute);
         }
-
-        var now = _timeProvider.GetLocalNow().DateTime;
-        if (eventItem.StartDateTime <= now)
+        if (eventItem.StartDateTime <= _timeProvider.GetLocalNow().DateTime)
         {
+            await transaction.RollbackAsync(cancellationToken);
             TempData["ErrorMessage"] = "A Published Event can be cancelled only before it starts.";
-            return RedirectToAction(nameof(Events), new { status, search, page, pageSize });
+            return RedirectToAction(nameof(Events), returnRoute);
         }
 
         eventItem.Status = EventStatus.Cancelled;
         await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
-        _logger.LogInformation("Administrator cancelled Event {EventId} ({Title}).", eventItem.Id, eventItem.Title);
-        TempData["StatusMessage"] = $"{eventItem.Title} was cancelled.";
+        _logger.LogInformation(
+            "Security action {Action} by {ActorId} on Event/{TargetId}: {Outcome}; trace {TraceId}",
+            "AdminEventCancel", _userManager.GetUserId(User), eventItem.Id, "Succeeded", HttpContext.TraceIdentifier);
+        TempData["StatusMessage"] = $"{eventItem.Title} was cancelled by an Administrator.";
 
-        return RedirectToAction(nameof(Events), new { status, search, page, pageSize });
+        return RedirectToAction(nameof(Events), returnRoute);
     }
 }

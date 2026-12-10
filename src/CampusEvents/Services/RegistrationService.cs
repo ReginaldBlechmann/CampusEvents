@@ -8,10 +8,10 @@ namespace CampusEvents.Services;
 public enum RegistrationAttemptStatus
 {
     Success,
-    EventNotFound,
-    Unavailable,
     Duplicate,
-    Full
+    Full,
+    Unavailable,
+    EventNotFound
 }
 
 public class RegistrationService
@@ -25,44 +25,40 @@ public class RegistrationService
         _timeProvider = timeProvider;
     }
 
-    public async Task<RegistrationAttemptStatus> TryRegisterAsync(string userId, int eventId)
+    public async Task<RegistrationAttemptStatus> TryRegisterAsync(string userId, int eventId, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
-        var eventItem = await _context.Events.FromSqlInterpolated($@"
-                SELECT *
-                FROM [Events] WITH (UPDLOCK, HOLDLOCK)
-                WHERE [Id] = {eventId}").SingleOrDefaultAsync();
+        var eventItem = await EventWriteLock.LoadAsync(_context, eventId);
 
         if (eventItem is null)
         {
-            await transaction.RollbackAsync();
+            await transaction.RollbackAsync(cancellationToken);
             return RegistrationAttemptStatus.EventNotFound;
         }
 
         var now = _timeProvider.GetLocalNow().DateTime;
-
         if (eventItem.Status != EventStatus.Published || eventItem.StartDateTime <= now)
         {
-            await transaction.RollbackAsync();
+            await transaction.RollbackAsync(cancellationToken);
             return RegistrationAttemptStatus.Unavailable;
         }
 
-        var alreadyRegistered = await _context.Registrations.AnyAsync(registration => registration.UserId == userId &&
-                    registration.EventId == eventId);
+        var alreadyRegistered = await _context.Registrations
+            .AnyAsync(r => r.EventId == eventId && r.UserId == userId, cancellationToken);
 
         if (alreadyRegistered)
         {
-            await transaction.RollbackAsync();
+            await transaction.RollbackAsync(cancellationToken);
             return RegistrationAttemptStatus.Duplicate;
         }
 
-        var currentRegistrationCount = await _context.Registrations.CountAsync(registration =>
-                    registration.EventId == eventId);
+        var currentCount = await _context.Registrations
+            .CountAsync(r => r.EventId == eventId, cancellationToken);
 
-        if (currentRegistrationCount >= eventItem.Capacity)
+        if (currentCount >= eventItem.Capacity)
         {
-            await transaction.RollbackAsync();
+            await transaction.RollbackAsync(cancellationToken);
             return RegistrationAttemptStatus.Full;
         }
 
@@ -70,30 +66,34 @@ public class RegistrationService
         {
             UserId = userId,
             EventId = eventId,
-            CreatedAt = now
+            CreatedAt = _timeProvider.GetUtcNow().UtcDateTime
         };
 
         _context.Registrations.Add(registration);
 
         try
         {
-            await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
-
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return RegistrationAttemptStatus.Success;
         }
-        catch (DbUpdateException exception) when (IsUniqueRegistrationViolation(exception))
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
-            await transaction.RollbackAsync();
-            _context.ChangeTracker.Clear();
-
+            await transaction.RollbackAsync(cancellationToken);
             return RegistrationAttemptStatus.Duplicate;
         }
     }
 
-    private static bool IsUniqueRegistrationViolation(DbUpdateException exception)
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
     {
-        return exception.InnerException is SqlException sqlException && (sqlException.Number == 2601 ||
-                sqlException.Number == 2627);
+        for (Exception? current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException sqlEx && (sqlEx.Number == 2601 || sqlEx.Number == 2627))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

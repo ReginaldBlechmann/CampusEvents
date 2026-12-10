@@ -92,11 +92,16 @@ public class AdminUsersController : Controller
         var result = await _userManager.AddToRoleAsync(user, RoleNames.Organizer);
         if (!result.Succeeded)
         {
+            _logger.LogInformation(
+                "Security action {Action} by {ActorId} on User/{TargetId}: {Outcome}; trace {TraceId}",
+                "OrganizerGrant", _userManager.GetUserId(User), user.Id, "Failed", HttpContext.TraceIdentifier);
             TempData["ErrorMessage"] = $"Unable to grant the Organizer role to {user.Email ?? user.DisplayName}.";
             return RedirectToAction(nameof(Index));
         }
 
-        _logger.LogInformation("Administrator granted Organizer role to user {UserId}.", user.Id);
+        _logger.LogInformation(
+            "Security action {Action} by {ActorId} on User/{TargetId}: {Outcome}; trace {TraceId}",
+            "OrganizerGrant", _userManager.GetUserId(User), user.Id, "Succeeded", HttpContext.TraceIdentifier);
         TempData["StatusMessage"] = $"Granted Organizer role to {user.Email ?? user.DisplayName}.";
         return RedirectToAction(nameof(Index));
     }
@@ -127,11 +132,16 @@ public class AdminUsersController : Controller
         var result = await _userManager.RemoveFromRoleAsync(user, RoleNames.Organizer);
         if (!result.Succeeded)
         {
+            _logger.LogInformation(
+                "Security action {Action} by {ActorId} on User/{TargetId}: {Outcome}; trace {TraceId}",
+                "OrganizerRevoke", _userManager.GetUserId(User), user.Id, "Failed", HttpContext.TraceIdentifier);
             TempData["ErrorMessage"] = $"Unable to remove the Organizer role from {user.Email ?? user.DisplayName}.";
             return RedirectToAction(nameof(Index));
         }
 
-        _logger.LogInformation("Administrator removed Organizer role from user {UserId}. Existing event ownership is preserved.", user.Id);
+        _logger.LogInformation(
+            "Security action {Action} by {ActorId} on User/{TargetId}: {Outcome}; trace {TraceId}",
+            "OrganizerRevoke", _userManager.GetUserId(User), user.Id, "Succeeded", HttpContext.TraceIdentifier);
         TempData["StatusMessage"] = $"Removed Organizer role from {user.Email ?? user.DisplayName}.";
         return RedirectToAction(nameof(Index));
     }
