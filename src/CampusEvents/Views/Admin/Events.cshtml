@@ -1,0 +1,108 @@
+@using CampusEvents.Models
+@inject TimeProvider Clock
+@model CampusEvents.ViewModels.AdminEventOversightViewModel
+
+@{
+    ViewData["Title"] = "Event Oversight";
+    var now = Clock.GetLocalNow().DateTime;
+}
+
+<header class="page-heading">
+    <div>
+        <h1>Event Oversight</h1>
+        <p>Review Events across organizers and cancel eligible upcoming Published Events.</p>
+    </div>
+    <a asp-controller="Admin" asp-action="Index" class="button-secondary">Back to Administration</a>
+</header>
+
+@if (TempData["StatusMessage"] is string statusMessage)
+{
+    <p class="status-message" role="status">
+        <strong>Success:</strong> @statusMessage
+    </p>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <p class="error-message" role="alert">@errorMessage</p>
+}
+
+<form asp-action="Events" method="get" class="event-management-item">
+    <div>
+        <label for="status">Status</label>
+        <select id="status" name="status">
+            <option value="">All Statuses</option>
+            @foreach (var statusValue in Enum.GetValues<EventStatus>())
+            {
+                <option value="@statusValue" selected="@(Model.StatusFilter == statusValue)">@statusValue</option>
+            }
+        </select>
+
+        <label for="search">Search</label>
+        <input id="search" name="search" type="text" value="@Model.Search" placeholder="Title, location, or organizer" />
+
+        <label for="pageSize">Page Size</label>
+        <select id="pageSize" name="pageSize">
+            @foreach (var size in Model.PageSizeOptions)
+            {
+                <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+            }
+        </select>
+    </div>
+    <div class="event-actions">
+        <button type="submit" class="button-primary">Filter</button>
+        <a asp-action="Events" class="button-secondary">Reset</a>
+    </div>
+</form>
+
+<p role="status">Showing @Model.Events.Count of @Model.TotalCount Events (Page @Model.CurrentPage of @Math.Max(1, Model.TotalPages)).</p>
+
+@if (Model.Events.Count == 0)
+{
+    <p role="status">No Events match the current filter.</p>
+}
+else
+{
+    <div class="event-management-list">
+        @foreach (var item in Model.Events)
+        {
+            <article class="event-management-item">
+                <div>
+                    <h2>@item.Title</h2>
+                    <dl class="event-meta">
+                        <div><dt>Status</dt><dd>@item.Status</dd></div>
+                        <div><dt>Category</dt><dd>@item.CategoryName</dd></div>
+                        <div>
+                            <dt>Organizer</dt>
+                            <dd>@item.OrganizerDisplayName (@item.OrganizerEmail)</dd>
+                        </div>
+                        <div><dt>Location</dt><dd>@item.Location</dd></div>
+                        <div>
+                            <dt>Starts</dt>
+                            <dd><time datetime="@item.StartDateTime.ToString("yyyy-MM-ddTHH:mm:ss")">@item.StartDateTime.ToString("f")</time></dd>
+                        </div>
+                        <div><dt>Registrations</dt><dd>@item.CurrentRegistrationCount / @item.Capacity (@item.RemainingCapacity remaining)</dd></div>
+                    </dl>
+                </div>
+                <div class="event-actions">
+                    <a asp-controller="Events" asp-action="Details" asp-route-id="@item.Id" class="button-secondary">View Details</a>
+                    <a asp-controller="Events" asp-action="Registrations" asp-route-id="@item.Id" class="button-secondary">View Registrations</a>
+                    @if (item.Status == EventStatus.Published && item.StartDateTime > now)
+                    {
+                        <form asp-action="CancelEvent"
+                              asp-route-id="@item.Id"
+                              asp-route-status="@Model.StatusFilter"
+                              asp-route-search="@Model.Search"
+                              asp-route-page="@Model.CurrentPage"
+                              asp-route-pageSize="@Model.PageSize"
+                              method="post"
+                              asp-antiforgery="true"
+                              class="event-action-form">
+                            <button type="submit" class="button-danger">Cancel Event</button>
+                        </form>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+}

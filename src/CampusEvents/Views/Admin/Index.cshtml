@@ -1,0 +1,30 @@
+@model CampusEvents.ViewModels.AdminDashboardViewModel
+
+@{
+    ViewData["Title"] = "Administration";
+}
+
+<header class="page-heading">
+    <div>
+        <h1>Administration</h1>
+        <p>Oversight across users, categories, events, and registrations.</p>
+    </div>
+    <div class="event-actions">
+        <a asp-controller="AdminUsers" asp-action="Index" class="button-primary">Manage Users &amp; Roles</a>
+        <a asp-controller="AdminCategories" asp-action="Index" class="button-secondary">Manage Categories</a>
+        <a asp-controller="Admin" asp-action="Events" class="button-secondary">Event Oversight</a>
+    </div>
+</header>
+
+<dl class="event-meta">
+    <div><dt>Total Users</dt><dd>@Model.TotalUsers</dd></div>
+    <div><dt>Organizers</dt><dd>@Model.OrganizerCount</dd></div>
+    <div><dt>Administrators</dt><dd>@Model.AdministratorCount</dd></div>
+    <div><dt>Categories</dt><dd>@Model.TotalCategories</dd></div>
+    <div><dt>Total Events</dt><dd>@Model.TotalEvents</dd></div>
+    <div><dt>Published Events</dt><dd>@Model.PublishedEventsCount</dd></div>
+    <div><dt>Upcoming Published</dt><dd>@Model.UpcomingPublishedEventsCount</dd></div>
+    <div><dt>Draft Events</dt><dd>@Model.DraftEventsCount</dd></div>
+    <div><dt>Cancelled Events</dt><dd>@Model.CancelledEventsCount</dd></div>
+    <div><dt>Total Registrations</dt><dd>@Model.TotalRegistrations</dd></div>
+</dl>

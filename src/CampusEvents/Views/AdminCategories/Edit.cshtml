@@ -1,0 +1,25 @@
+@model CampusEvents.ViewModels.AdminCategoryEditViewModel
+
+@{
+    ViewData["Title"] = "Rename Category";
+}
+
+<header class="page-heading">
+    <div>
+        <h1>Rename Category</h1>
+        <p>Update the category name (@Model.EventCount assigned Events).</p>
+    </div>
+    <a asp-action="Index" class="button-secondary">Back to Categories</a>
+</header>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" asp-antiforgery="true" class="event-management-item">
+    <div>
+        <label asp-for="Name">Category Name</label>
+        <input asp-for="Name" type="text" maxlength="100" />
+        <span asp-validation-for="Name" class="error-message" role="alert"></span>
+    </div>
+    <div class="event-actions">
+        <button type="submit" class="button-primary">Save Name</button>
+        <a asp-action="Index" class="button-secondary">Cancel</a>
+    </div>
+</form>

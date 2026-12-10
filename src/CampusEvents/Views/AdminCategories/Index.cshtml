@@ -1,0 +1,66 @@
+@model CampusEvents.ViewModels.AdminCategoryListViewModel
+
+@{
+    ViewData["Title"] = "Manage Categories";
+}
+
+<header class="page-heading">
+    <div>
+        <h1>Manage Categories</h1>
+        <p>Create, rename, and delete event categories.</p>
+    </div>
+    <a asp-controller="Admin" asp-action="Index" class="button-secondary">Back to Administration</a>
+</header>
+
+@if (TempData["StatusMessage"] is string statusMessage)
+{
+    <p class="status-message" role="status">
+        <strong>Success:</strong> @statusMessage
+    </p>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <p class="error-message" role="alert">@errorMessage</p>
+}
+
+<form asp-action="Create" method="post" asp-antiforgery="true" class="event-management-item">
+    <div>
+        <label asp-for="NewCategoryName">New Category Name</label>
+        <input asp-for="NewCategoryName" type="text" maxlength="100" />
+        <span asp-validation-for="NewCategoryName" class="error-message" role="alert"></span>
+    </div>
+    <div class="event-actions">
+        <button type="submit" class="button-primary">Add Category</button>
+    </div>
+</form>
+
+@if (Model.Categories.Count == 0)
+{
+    <p role="status">No categories exist yet.</p>
+}
+else
+{
+    <div class="event-management-list">
+        @foreach (var category in Model.Categories)
+        {
+            <article class="event-management-item">
+                <div>
+                    <h2>@category.Name</h2>
+                    <dl class="event-meta">
+                        <div><dt>Assigned Events</dt><dd>@category.EventCount</dd></div>
+                    </dl>
+                </div>
+                <div class="event-actions">
+                    <a asp-action="Edit" asp-route-id="@category.Id" class="button-secondary">Rename</a>
+                    @if (category.EventCount == 0)
+                    {
+                        <form asp-action="Delete" asp-route-id="@category.Id" method="post" asp-antiforgery="true" class="event-action-form">
+                            <button type="submit" class="button-danger">Delete</button>
+                        </form>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+}

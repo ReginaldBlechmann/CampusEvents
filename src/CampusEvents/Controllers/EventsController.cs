@@ -169,6 +169,58 @@ public class EventsController : Controller
         return View(events);
     }
 
+    [HttpGet]
+    [Authorize(Roles = RoleNames.Organizer)]
+    public async Task<IActionResult> Registrations(int id, CancellationToken cancellationToken = default)
+    {
+        var organizer = await _userManager.GetUserAsync(User);
+        if (organizer is null) return Challenge();
+
+        var eventItem = await _context.Events
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+        if (eventItem is null) return EventNotFound();
+
+        var hasAdministratorAccess = User.IsInRole(RoleNames.Administrator);
+        if (!string.Equals(eventItem.OrganizerId, organizer.Id, StringComparison.Ordinal) && !hasAdministratorAccess)
+        {
+            return EventNotFound();
+        }
+
+        var participants = await _context.Registrations
+            .AsNoTracking()
+            .Include(r => r.User)
+            .Where(r => r.EventId == eventItem.Id)
+            .OrderBy(r => r.CreatedAt)
+            .ThenBy(r => r.Id)
+            .Select(r => new EventRegistrationParticipantViewModel
+            {
+                RegistrationId = r.Id,
+                UserId = r.UserId,
+                Email = r.User != null ? (r.User.Email ?? string.Empty) : string.Empty,
+                DisplayName = r.User != null ? r.User.DisplayName : string.Empty,
+                CreatedAt = r.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var count = participants.Count;
+        return View(new EventRegistrationsViewModel
+        {
+            EventId = eventItem.Id,
+            EventTitle = eventItem.Title,
+            EventStatus = eventItem.Status,
+            StartDateTime = eventItem.StartDateTime,
+            EndDateTime = eventItem.EndDateTime,
+            Location = eventItem.Location,
+            Capacity = eventItem.Capacity,
+            CurrentRegistrationCount = count,
+            RemainingCapacity = Math.Max(0, eventItem.Capacity - count),
+            IsAdministratorViewer = hasAdministratorAccess,
+            Participants = participants
+        });
+    }
+
     private async Task PopulateCategoryOptionsAsync(EventInputModel model)
     {
         var categories = await _context.Categories

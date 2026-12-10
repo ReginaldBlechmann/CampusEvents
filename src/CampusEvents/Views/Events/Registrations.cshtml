@@ -1,0 +1,70 @@
+@using CampusEvents.Models
+@model CampusEvents.ViewModels.EventRegistrationsViewModel
+
+@{
+    ViewData["Title"] = $"Registrations - {Model.EventTitle}";
+}
+
+<header class="page-heading">
+    <div>
+        <h1>Registrations: @Model.EventTitle</h1>
+        <p>
+            @if (Model.IsAdministratorViewer)
+            {
+                <span>Administrator oversight view of registered participants for this Event.</span>
+            }
+            else
+            {
+                <span>Registered participants for your Event.</span>
+            }
+        </p>
+    </div>
+    <div class="event-actions">
+        <a asp-action="Details" asp-route-id="@Model.EventId" class="button-secondary">Event Details</a>
+        @if (Model.IsAdministratorViewer)
+        {
+            <a asp-controller="Admin" asp-action="Events" class="button-secondary">Back to Event Oversight</a>
+        }
+        else
+        {
+            <a asp-action="Manage" class="button-secondary">Back to Manage Events</a>
+        }
+    </div>
+</header>
+
+<dl class="event-meta">
+    <div><dt>Status</dt><dd>@Model.EventStatus</dd></div>
+    <div><dt>Location</dt><dd>@Model.Location</dd></div>
+    <div>
+        <dt>Starts</dt>
+        <dd><time datetime="@Model.StartDateTime.ToString("yyyy-MM-ddTHH:mm:ss")">@Model.StartDateTime.ToString("f")</time></dd>
+    </div>
+    <div><dt>Capacity</dt><dd>@Model.Capacity</dd></div>
+    <div><dt>Registered</dt><dd>@Model.CurrentRegistrationCount</dd></div>
+    <div><dt>Remaining Capacity</dt><dd>@Model.RemainingCapacity</dd></div>
+</dl>
+
+@if (Model.Participants.Count == 0)
+{
+    <p role="status">No participants are currently registered for this Event.</p>
+}
+else
+{
+    <div class="event-management-list">
+        @foreach (var participant in Model.Participants)
+        {
+            <article class="event-management-item">
+                <div>
+                    <h2>@participant.DisplayName</h2>
+                    <dl class="event-meta">
+                        <div><dt>Email</dt><dd>@participant.Email</dd></div>
+                        <div>
+                            <dt>Registered At</dt>
+                            <dd><time datetime="@participant.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss")">@participant.CreatedAt.ToString("f")</time></dd>
+                        </div>
+                    </dl>
+                </div>
+            </article>
+        }
+    </div>
+}
