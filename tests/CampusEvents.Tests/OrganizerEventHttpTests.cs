@@ -724,7 +724,7 @@ public class OrganizerEventHttpTests
             .Select(user => user.Id).SingleAsync();
         var registration = await check.Registrations
             .SingleAsync(row => row.UserId == participantId && row.EventId == eventId);
-        Assert.Equal(FixedClock().GetLocalNow().DateTime, registration.CreatedAt);
+        Assert.Equal(FixedClock().GetUtcNow().UtcDateTime, registration.CreatedAt);
         Assert.Equal(1, await check.Registrations.CountAsync(row => row.EventId == eventId));
     }
 
