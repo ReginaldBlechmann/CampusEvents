@@ -5,11 +5,16 @@
 }
 
 <article class="event-detail">
-    <header>
-        <h1>@Model.Title</h1>
-    </header>
+    <p><a asp-controller="Events" asp-action="Index">Back to Events</a></p>
 
-    <p>@Model.Description</p>
+    <h1>@Model.Title</h1>
+
+    @if (Model.Status == CampusEvents.Models.EventStatus.Cancelled)
+    {
+        <p class="error-message" role="status">
+            This Event has been cancelled.
+        </p>
+    }
 
     <dl class="event-detail-facts">
         <dt>Status</dt>
@@ -22,19 +27,26 @@
         <dd>@Model.Location</dd>
 
         <dt>Starts</dt>
-        <dd><time>@Model.StartDateTime.ToString("f")</time></dd>
+        <dd>
+            <time datetime="@Model.StartDateTime.ToString("O")">
+                @Model.StartDateTime.ToString("f")
+            </time>
+        </dd>
 
         <dt>Ends</dt>
-        <dd><time>@Model.EndDateTime.ToString("f")</time></dd>
+        <dd>
+            <time datetime="@Model.EndDateTime.ToString("O")">
+                @Model.EndDateTime.ToString("f")
+            </time>
+        </dd>
+
+        <dt>Capacity</dt>
+        <dd>@Model.Capacity</dd>
 
         <dt>Organizer</dt>
         <dd>@Model.Organizer.DisplayName</dd>
-
-        <dt>Configured capacity</dt>
-        <dd>@Model.Capacity places</dd>
     </dl>
-</article>
 
-<p>
-    <a asp-controller="Events" asp-action="Index">Back to Events</a>
-</p>
+    <h2>Description</h2>
+    <p>@Model.Description</p>
+</article>
