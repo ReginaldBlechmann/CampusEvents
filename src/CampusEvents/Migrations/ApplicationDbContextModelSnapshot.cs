@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210133414_AddIdentityAuthentication";
+    public override string LastMigrationId => "20261210143158_AddParticipantRegistrations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -41,7 +41,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("DisplayName")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
                 b.Property<string>("Email")
                     .HasMaxLength(256)
@@ -106,9 +107,13 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Name")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
 
                 b.ToTable("Categories");
             });
@@ -132,14 +137,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Description")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
 
                 b.Property<DateTime>("EndDateTime")
                     .HasColumnType("datetime2");
 
                 b.Property<string>("Location")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
                 b.Property<string>("OrganizerId")
                     .IsRequired()
@@ -148,25 +155,53 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("StartDateTime")
                     .HasColumnType("datetime2");
 
-                b.Property<int>("Status")
-                    .HasColumnType("int");
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<string>("Title")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
 
                 b.HasKey("Id");
 
-                b.HasIndex("CategoryId");
-
                 b.HasIndex("OrganizerId");
 
-                b.ToTable("Events", t =>
-                    {
-                        t.HasCheckConstraint("CK_Events_CapacityPositive", "[Capacity] > 0");
+                b.HasIndex("Status", "StartDateTime");
 
-                        t.HasCheckConstraint("CK_Events_StartBeforeEnd", "[StartDateTime] < [EndDateTime]");
-                    });
+                b.HasIndex("CategoryId", "Status", "StartDateTime");
+
+                b.ToTable("Events");
+            });
+
+        modelBuilder.Entity("CampusEvents.Models.Registration", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("EventId")
+                    .HasColumnType("int");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventId");
+
+                b.HasIndex("UserId", "EventId")
+                    .IsUnique();
+
+                b.ToTable("Registrations");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -321,6 +356,25 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Organizer");
             });
 
+        modelBuilder.Entity("CampusEvents.Models.Registration", b =>
+            {
+                b.HasOne("CampusEvents.Models.Event", "Event")
+                    .WithMany("Registrations")
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("CampusEvents.Models.ApplicationUser", "User")
+                    .WithMany("Registrations")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Event");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
             {
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -375,11 +429,18 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("CampusEvents.Models.ApplicationUser", b =>
             {
                 b.Navigation("OrganizedEvents");
+
+                b.Navigation("Registrations");
             });
 
         modelBuilder.Entity("CampusEvents.Models.Category", b =>
             {
                 b.Navigation("Events");
+            });
+
+        modelBuilder.Entity("CampusEvents.Models.Event", b =>
+            {
+                b.Navigation("Registrations");
             });
 #pragma warning restore 612, 618
     }
