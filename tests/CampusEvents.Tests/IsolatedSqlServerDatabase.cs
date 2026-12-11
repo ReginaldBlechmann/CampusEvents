@@ -40,6 +40,11 @@ public sealed class IsolatedSqlServerDatabase : IAsyncDisposable
                 "CEMS_TEST_SQLSERVER must target the master catalog without AttachDBFilename.");
         }
 
+        if (master.ConnectTimeout < 30)
+        {
+            master.ConnectTimeout = 30;
+        }
+
         string name = Prefix + Guid.NewGuid().ToString("N");
         var target = new SqlConnectionStringBuilder(master.ConnectionString)
         {
@@ -68,23 +73,29 @@ public sealed class IsolatedSqlServerDatabase : IAsyncDisposable
             return;
         }
 
-        await using (var targetConnection = new SqlConnection(ConnectionString))
-        {
-            SqlConnection.ClearPool(targetConnection);
-        }
+        SqlConnection.ClearAllPools();
+
         await using var connection = new SqlConnection(_masterConnection);
         await connection.OpenAsync();
+
         await using var exists = new SqlCommand("SELECT DB_ID(@name)", connection);
         exists.Parameters.AddWithValue("@name", _databaseName);
         var databaseId = await exists.ExecuteScalarAsync();
+
         if (databaseId is not null && databaseId is not DBNull)
         {
-            string identifier = "[" + _databaseName + "]";
-            string sql = "ALTER DATABASE " + identifier + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
-                "DROP DATABASE " + identifier + ";";
+            string identifier = "[" + _databaseName.Replace("]", "]]") + "]";
+            string sql =
+                "IF DB_ID(@name) IS NOT NULL BEGIN " +
+                "ALTER DATABASE " + identifier + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
+                "DROP DATABASE " + identifier + "; " +
+                "END";
             await using var drop = new SqlCommand(sql, connection);
+            drop.Parameters.AddWithValue("@name", _databaseName);
             await drop.ExecuteNonQueryAsync();
         }
+
+        SqlConnection.ClearAllPools();
         _migrationAttempted = false;
     }
 }
