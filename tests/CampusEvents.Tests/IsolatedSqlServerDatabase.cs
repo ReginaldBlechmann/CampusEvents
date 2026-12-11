@@ -11,7 +11,7 @@ public sealed class IsolatedSqlServerDatabase : IAsyncDisposable
         @"Server=localhost\SQLEXPRESS;Database=master;Trusted_Connection=True;TrustServerCertificate=True";
     private readonly string _masterConnection;
     private readonly string _databaseName;
-    private bool _migrationAttempted;
+    private bool _created;
 
     private IsolatedSqlServerDatabase(string masterConnection, string databaseName, string eventConnection)
     {
@@ -54,9 +54,9 @@ public sealed class IsolatedSqlServerDatabase : IAsyncDisposable
 
         try
         {
-            database._migrationAttempted = true;
             await using var context = database.CreateContext();
             await context.Database.MigrateAsync();
+            database._created = true;
             return database;
         }
         catch
@@ -68,12 +68,15 @@ public sealed class IsolatedSqlServerDatabase : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (!_migrationAttempted)
+        if (!_created)
         {
             return;
         }
 
-        SqlConnection.ClearAllPools();
+        await using (var targetConnection = new SqlConnection(ConnectionString))
+        {
+            SqlConnection.ClearPool(targetConnection);
+        }
 
         await using var connection = new SqlConnection(_masterConnection);
         await connection.OpenAsync();
@@ -95,7 +98,6 @@ public sealed class IsolatedSqlServerDatabase : IAsyncDisposable
             await drop.ExecuteNonQueryAsync();
         }
 
-        SqlConnection.ClearAllPools();
-        _migrationAttempted = false;
+        _created = false;
     }
 }
