@@ -108,7 +108,16 @@ using (var scope = app.Services.CreateScope())
         await DbInitializer.SeedAsync(context, services.GetRequiredService<TimeProvider>());
     }
 
-    await IdentitySeedData.SeedAsync(services, builder.Configuration);
+    var hasSeedAccounts =
+        !string.IsNullOrWhiteSpace(builder.Configuration["SeedAccounts:Administrator:Email"]) &&
+        !string.IsNullOrWhiteSpace(builder.Configuration["SeedAccounts:Administrator:Password"]) &&
+        !string.IsNullOrWhiteSpace(builder.Configuration["SeedAccounts:Organizer:Email"]) &&
+        !string.IsNullOrWhiteSpace(builder.Configuration["SeedAccounts:Organizer:Password"]);
+
+    if (hasSeedAccounts)
+    {
+        await IdentitySeedData.SeedAsync(services, builder.Configuration);
+    }
 }
 
 app.Run();
