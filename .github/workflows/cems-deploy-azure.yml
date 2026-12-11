@@ -56,9 +56,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          HOST="${{ vars.AZURE_WEBAPP_HOSTNAME || 'cems-yadiel-h3emagdrftdhh6a4.brazilsouth-01.azurewebsites.net' }}"
           curl --fail --show-error --silent --location \
             --retry 8 --retry-delay 10 --retry-connrefused --max-time 35 \
-            "https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/Events" \
+            "https://${HOST}/Events" \
             --output /dev/null
-          echo "Live deployed URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net" >> "$GITHUB_STEP_SUMMARY"
+          echo "Live deployed URL: https://${HOST}" >> "$GITHUB_STEP_SUMMARY"
           echo "Deployed commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
