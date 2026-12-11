@@ -11,7 +11,9 @@ CEMS is a server-rendered ASP.NET Core MVC/Razor application with Identity, EF C
 - `docs/Production-Readiness.md`: configuration inventory, privilege matrix, data exposure review, and operational controls
 - `docs/Operations-SOP.md`: release, preflight, migration, smoke-test, and rollback procedure
 - `docs/Recovery-and-Incident-Response.md`: SQL outage/restore runbook and security incident playbook
-- `.github/workflows/cems-ci.yml`: GitHub Actions CI workflow
+- `.github/workflows/cems-ci.yml`: reusable GitHub Actions CI quality gate and Release ZIP builder
+- `.github/workflows/cems-deploy-azure.yml`: gated OIDC deployment pipeline to Azure App Service (`cems-yadiel`)
+- `.github/workflows/cems-provision-azure.yml`: candidate infrastructure provisioning workflow (`infrastructure/main.bicep`)
 
 ## Prerequisites and Development configuration
 
@@ -62,12 +64,12 @@ dotnet test tests\CampusEvents.Tests\CampusEvents.Tests.csproj --logger "console
 - Event mutations (`Edit`, `Publish`, `Cancel`, `DeleteConfirmed`), registration creation, and registration cancellation coordinate through `EventWriteLock` (`UPDLOCK, HOLDLOCK`) inside SQL Server transactions.
 - See `docs/Production-Readiness.md`, `docs/Operations-SOP.md`, and `docs/Recovery-and-Incident-Response.md` for operational and incident procedures.
 
-## Release and deployment
+## Release and deployment (Lesson 10)
 
-Publish the Release artifact from the repository root:
-
-```cmd
-dotnet publish src\CampusEvents\CampusEvents.csproj -c Release -o .artifacts\CampusEvents-Release
-```
-
-Record the source commit hash, test results, artifact checksum, and host configuration in `docs/Project1-Traceability.md` and `docs/Operations-SOP.md`. Live deployment and smoke verification are covered in Lesson 10.
+- **Deployment Path Executed:** Manual Azure provisioning + manual baseline ZIP verification followed by Hybrid GitHub Actions CI/CD (`cems-ci.yml` → `cems-deploy-azure.yml`) using passwordless OpenID Connect (OIDC) authentication.
+- **Live Hosting Environment:** Resource Group `rg-cems-yadiel`, Windows App Service `cems-yadiel` (`https://cems-yadiel-h3emagdrftdhh6a4.brazilsouth-01.azurewebsites.net`), Azure SQL `cems-server.database.windows.net` (`cemsdb`, runtime user `cems_runtime`).
+- **Local Release Publish:**
+  ```cmd
+  dotnet publish src\CampusEvents\CampusEvents.csproj -c Release -o .artifacts\CampusEvents-Release
+  ```
+- See `docs/Project1-Traceability.md` and `docs/Operations-SOP.md` for verified commit SHAs, workflow configuration, and acceptance evidence.

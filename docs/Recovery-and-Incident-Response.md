@@ -4,16 +4,16 @@
 
 ### Symptoms covered
 
-- Unreachable site or HTTP 500 / startup exceptions in `Production` on `cems-yadiel`
-- SQL Server (`cems-server.database.windows.net`) connection failures, firewall blocks, or timeouts
+- Unreachable site or HTTP `500` / `500.30` startup exceptions in `Production` on `cems-yadiel`
+- SQL Server (`cems-server.database.windows.net`) connection failures, serverless auto-pause resume timeouts (`Error Number -2`), or firewall blocks
 - EF Core migration mismatch (`__EFMigrationsHistory` vs model/application) or missing lookup data (`Categories`)
 - Degraded or unavailable `/Events` catalog or registration workflows
 
 ### Non-destructive diagnosis and recovery sequence
 
-1. **Check service and artifact identity:** Confirm running application state/commit (`fa3f0b9989f808921f169f50447ee60a4d0b36b3`), artifact checksum, and `cems-yadiel` app settings (`ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__DefaultConnection`) without exposing secret values in logs or screenshots.
-2. **Check database connectivity and migration state:** Verify `cemsdb` reachability and inspect `__EFMigrationsHistory` against reviewed migrations using the migration/admin identity (never leave admin credentials in runtime app settings).
-3. **Inspect restricted logs:** Stream and review `az webapp log tail --resource-group rg-cems-yadiel --name cems-yadiel` and HTTP status codes (`200`, `302`, `500`) while keeping connection strings, passwords, cookies, and participant data protected.
+1. **Check service and artifact identity:** Confirm running application state/commit (`8b6dca083740da6e3a3e6d9d15d19e2835487369`), `cems-release.sha256` artifact checksum, and `cems-yadiel` app settings (`ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__DefaultConnection`) without exposing secret values in logs or screenshots.
+2. **Check database state, resume status, and migration history:** Verify `cemsdb` is online (waking/resuming serverless compute if auto-paused, as observed during the `2026-12-11` `500.30` startup timeout) and inspect `__EFMigrationsHistory` against reviewed migrations using the migration/admin identity (never leave admin credentials in runtime app settings).
+3. **Inspect restricted logs:** Review Kudu `LogFiles/eventlog.xml` and `az webapp log tail --resource-group rg-cems-yadiel --name cems-yadiel` alongside HTTP status codes (`200`, `302`, `500`) while keeping connection strings, passwords, cookies, and participant data protected.
 4. **Restore to an isolated/approved target if needed:** Coordinate with the DBA and key custodian to restore an authorized backup to a separate/verified database before swapping service traffic.
 5. **Validate restored state:** Verify `Events`, `Registrations`, `AspNetUsers` / `AspNetUserRoles`, `Categories` (`Academic`, `Social`, `Career`), and `__EFMigrationsHistory` counts and relationships. Treat restored copies as sensitive data.
 6. **Record RPO and RTO:** Document tolerated data loss (RPO) and restoration duration (RTO) with the responsible DBA/operations owner. *(Recovery rehearsal status: not yet executed in an isolated test restore.)*
