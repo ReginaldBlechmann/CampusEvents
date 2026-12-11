@@ -1,5 +1,4 @@
 # CEMS Lesson 10: gated CI followed by OIDC deployment to Azure App Service.
-# Assumes GitHub -> Azure OIDC federation scoped to main (Deployment Center).
 name: CEMS Azure Deploy
 
 on:
@@ -39,6 +38,23 @@ jobs:
           expected=$(tr -d '\r\n' < deploy_package/cems-release.sha256)
           actual=$(sha256sum deploy_package/cems-release.zip | cut -d ' ' -f 1)
           [[ "${expected,,}" == "$actual" ]]
+
+      - name: Verify Azure secrets are loaded
+        shell: bash
+        env:
+          CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          SUB_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: |
+          echo "AZURE_CLIENT_ID length: ${#CLIENT_ID} (expected 36)"
+          echo "AZURE_TENANT_ID length: ${#TENANT_ID} (expected 36)"
+          echo "AZURE_SUBSCRIPTION_ID length: ${#SUB_ID} (expected 36)"
+          echo "AZURE_WEBAPP_NAME: $WEBAPP_NAME"
+          if [[ -z "$CLIENT_ID" || -z "$TENANT_ID" || -z "$SUB_ID" ]]; then
+            echo "::error::One or more Azure secrets are empty in this workflow context."
+            exit 1
+          fi
 
       - name: Authenticate to Azure with OpenID Connect
         uses: azure/login@v3
