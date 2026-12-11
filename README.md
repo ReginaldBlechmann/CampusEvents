@@ -67,7 +67,7 @@ dotnet test tests\CampusEvents.Tests\CampusEvents.Tests.csproj --logger "console
 Publish the Release artifact from the repository root:
 
 ```cmd
-dotnet publish src\CampusEvents\CampusEvents.csproj -c Release -o .rtifacts\CampusEvents-Release
+dotnet publish src\CampusEvents\CampusEvents.csproj -c Release -o .artifacts\CampusEvents-Release
 ```
 
 Record the source commit hash, test results, artifact checksum, and host configuration in `docs/Project1-Traceability.md` and `docs/Operations-SOP.md`. Live deployment and smoke verification are covered in Lesson 10.

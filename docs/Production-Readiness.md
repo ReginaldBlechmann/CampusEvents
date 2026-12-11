@@ -4,23 +4,23 @@
 
 | Configuration or asset | Development source | Production owner or source | Required review |
 | --- | --- | --- | --- |
-| `ConnectionStrings:DefaultConnection` | Local user secrets / test connection | Hosting secret store / managed identity | Encrypted transport, isolated target, least-privilege runtime account |
-| `SeedAccounts:*` | Lesson 4 Development user secrets | Not deployed to production | Seeding gated to `Development` environment |
-| `ASPNETCORE_ENVIRONMENT` | Local launch profile / test host | Host deployment configuration | Set to `Production` on live host |
+| `ConnectionStrings:DefaultConnection` | Local user secrets / test connection | Azure App Service (`cems-yadiel`) app setting `ConnectionStrings__DefaultConnection` (`cems_runtime` on `cemsdb`) | Encrypted transport (`Encrypt=True`), isolated target, least-privilege runtime account (`db_datareader`, `db_datawriter`) |
+| `SeedAccounts:*` | Local user secrets | Configured in Azure App Service (`cems-yadiel`) app settings (`admin@campus.local`, `organizer@campus.local`) | `IdentitySeedData.SeedAsync` runs on startup; `DbInitializer.SeedAsync` remains gated to `Development` |
+| `ASPNETCORE_ENVIRONMENT` | Local launch profile / test host | Azure App Service (`cems-yadiel`) app setting (`Production`) | Set to `Production` on live host |
 | Application time-zone identifier | Approved application time-zone policy | Host config & policy owner | Explicit zone/DST policy; UTC converted consistently (`BLOCKED—POLICY UNDECIDED` until approved) |
 | Identity application cookie | Identity cookie configuration | Application / deployment owner | `Secure` over HTTPS, `HttpOnly`, `SameSite`, explicit lifetime/renewal |
 | ASP.NET Core Data Protection key ring | Local developer profile | Protected persistent storage & key custodian | Survives restart and is shared across instances when needed |
-| Proxy, TLS, ports, SQL network access | Local development host | Infrastructure / cloud operator | Trusted proxy sources only, TLS enforced, SQL network access restricted |
+| Proxy, TLS, ports, SQL network access | Local development host | Azure SQL (`cems-server`) & App Service (`cems-yadiel`) | Trusted proxy sources only, TLS 1.2+ / `Encrypt=True`, SQL network access restricted |
 | `RateLimiting:AccountPost:*` | App configuration / test override | Application maintainer & host config | Tune permit limit/window for campus NAT & traffic patterns |
-| `Logging:LogLevel:Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware` | `appsettings.Development.json` (`Information`) | Host logging configuration & operator | Approve sink, access control, and retention policy |
+| `Logging:LogLevel:Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware` | `appsettings.Development.json` (`Information`) | Azure App Service (`cems-yadiel`, `WEBSITE_HTTPLOGGING_RETENTION_DAYS=3`) | Approve sink, access control, and retention policy |
 
 ## Privilege separation matrix
 
 | Authority | CEMS responsibility | Privileges that belong elsewhere |
 | --- | --- | --- |
-| Application runtime SQL principal | Execute EF Core / Identity queries and writes required by CEMS requests | Server administration, schema migration, unrestricted `db_owner`, `sa` |
+| Application runtime SQL principal (`cems_runtime`) | Execute EF Core / Identity queries and writes required by CEMS requests (`db_datareader`, `db_datawriter`) | Server administration, schema migration, unrestricted `db_owner`, `sa` |
 | Migration / deployment SQL principal | Apply reviewed EF Core migrations during authorized release steps | Everyday web request handling |
-| SQL Server instance administrator / DBA | Manage SQL instance, provision accounts, coordinate backups and restores | Automatic use as web application runtime login |
+| SQL Server instance administrator / DBA | Manage SQL instance (`cems-server`), provision accounts, coordinate backups and restores | Automatic use as web application runtime login |
 | Identity / security authority | Govern privileged account provisioning and role assignment where separated | Automatic equivalence with CEMS `Organizer` or `Administrator` |
 | Data / privacy owner | Approve registration data access, retention, disclosure, and incident decisions | Authority merely from holding database or server access |
 
@@ -39,10 +39,10 @@
 
 | Control ID | Owner | Environment and artifact | Check / observation | Status | Decision or next action |
 | --- | --- | --- | --- | --- | --- |
-| `OPS-ACCOUNT` | Application maintainer | `Program.cs`, `AccountController.cs`, HTTP tests | `account-post` fixed-window limiter + `lockoutOnFailure: false` review | NOT VERIFIED | Run Lesson 9 HTTP limiter tests; confirm production budget & lockout policy |
-| `OPS-HTTP-LOG` | Application / host operator | `AddHttpLogging`, `UseHttpLogging`, test sink | Metadata-only fields (`RequestMethod`, `RequestPath`, `ResponseStatusCode`, `Duration`, `CombineLogs = true`) | NOT VERIFIED | Verify GET/429/500 & redaction test; approve production sink/retention |
-| `OPS-PRIV` | Deployment operator / DBA | SQL runtime vs migration principals | Privilege separation matrix documented; live SQL check pending | NOT VERIFIED | Provision separate runtime & migration principals in test/host environment |
-| `OPS-SECRETS` | Host security owner | Data Protection key ring, cookie, TLS/proxy | Key persistence, cookie flags, and proxy rules | NOT VERIFIED | Configure persistent key ring and TLS/proxy rules in Lesson 10 |
-| `OPS-DATA` | Data / privacy owner | `AdminUsersController`, `AdminController`, `EventsController` | Structured security events & negative-disclosure tests | NOT VERIFIED | Verify negative-disclosure tests; confirm retention & disclosure policy |
-| `OPS-SUPPLY` | Release maintainer | `CampusEvents.sln`, NuGet packages, `.github/workflows/cems-ci.yml` | Vulnerability audit, release ZIP/SHA-256, and CI workflow | NOT VERIFIED | Run `dotnet list package --vulnerable --include-transitive` and CI check |
-| `OPS-RECOVERY` | DBA / backup / security owner | `docs/Operations-SOP.md`, `docs/Recovery-and-Incident-Response.md` | Restore rehearsal or incident tabletop | NOT VERIFIED | Approve RPO/RTO targets and complete one isolated rehearsal |
+| `OPS-ACCOUNT` | Application maintainer | `Program.cs`, `AccountController.cs`, `cems-yadiel` | Login (`POST /Account/Login` -> `302`) verified in `Production` (`2026-12-11`); limiter tests & lockout policy check pending | PARTIAL | Run Lesson 9/10 HTTP limiter tests; confirm production budget & lockout policy |
+| `OPS-HTTP-LOG` | Application / host operator | `AddHttpLogging`, `UseHttpLogging`, `cems-yadiel` (`az webapp log tail`) | Metadata-only fields (`RequestMethod`, `RequestPath`, `ResponseStatusCode`, `Duration`, `CombineLogs = true`); live `200`/`302` logs verified `2026-12-11` | PARTIAL | Verify 429/500 & redaction test; confirm retention policy |
+| `OPS-PRIV` | Deployment operator / DBA | Azure SQL (`cemsdb`, `cems_runtime`) | Runtime connection uses `cems_runtime` on `cemsdb`; migration/admin separation documented | PARTIAL | Confirm least-privilege roles (`db_datareader`, `db_datawriter`) and temporary migration firewall cleanup |
+| `OPS-SECRETS` | Host security owner | `cems-yadiel` App Settings & Data Protection | Production settings stored in Azure App Service app settings; key persistence/TLS/proxy check pending | PARTIAL | Verify Data Protection key persistence across restarts and TLS/proxy rules |
+| `OPS-DATA` | Data / privacy owner | `AdminUsersController`, `AdminController`, `EventsController` | `Academic`, `Social`, `Career` categories populated in `cemsdb`; negative-disclosure tests pending | PARTIAL | Verify negative-disclosure tests; confirm retention & disclosure policy |
+| `OPS-SUPPLY` | Release maintainer | `CampusEvents.sln`, `.github/workflows/cems-ci.yml`, `.github/workflows/cems-deploy-azure.yml` | Workflows aligned to `CampusEvents.sln`, `src/CampusEvents/CampusEvents.csproj`, `tests/CampusEvents.Tests/CampusEvents.Tests.csproj`; live CI run pending | PARTIAL | Execute CI/CD workflows, record SHA-256 & run URLs, and run vulnerability audit |
+| `OPS-RECOVERY` | DBA / backup / security owner | `docs/Operations-SOP.md`, `docs/Recovery-and-Incident-Response.md` | Recovery runbook documented; isolated restore rehearsal not yet executed | NOT VERIFIED | Approve RPO/RTO targets and complete one isolated rehearsal |

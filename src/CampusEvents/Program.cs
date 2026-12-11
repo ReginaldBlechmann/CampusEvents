@@ -99,12 +99,15 @@ app.UseAuthorization();
 app.MapStaticAssets();
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
 
-if (app.Environment.IsDevelopment())
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
     var services = scope.ServiceProvider;
-    var context = services.GetRequiredService<ApplicationDbContext>();
-    await DbInitializer.SeedAsync(context, services.GetRequiredService<TimeProvider>());
+    if (app.Environment.IsDevelopment())
+    {
+        var context = services.GetRequiredService<ApplicationDbContext>();
+        await DbInitializer.SeedAsync(context, services.GetRequiredService<TimeProvider>());
+    }
+
     await IdentitySeedData.SeedAsync(services, builder.Configuration);
 }
 
